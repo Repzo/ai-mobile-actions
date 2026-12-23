@@ -7,7 +7,10 @@ reports_result: false
 description: |-
   Prepares a payment from a client — the rep reviews and submits it in the app's own payment
   screen; the phone never submits a payment itself. Send the amount the rep said, the method
-  (cash or cheque) and, when the rep names the invoice being paid, invoice_ref as they said it.
+  (cash or cheque) and, when the rep gives the number of the invoice being paid, invoice_ref.
+  For "the last unpaid invoice" or "the oldest one" send open_invoice instead: the phone finds
+  it. When the rep names no invoice, send neither and don't ask: if the company ties payments to
+  invoices, the card lists the client's open invoices and the rep picks one.
   Cheque details (bank, branch, number, photo) stay with the rep.
   Client: during an open visit leave it out (the visit's client is used); otherwise send
   client_name (with client_name_variants) or client_id. The phone applies the company's rules —
@@ -34,7 +37,15 @@ params:
     invoice_ref:
       type: string
       minLength: 1
-      description: The invoice being paid, as the rep named it (its number or serial).
+      description: >-
+        The number or serial of the invoice being paid, as the rep said it — only a number, never
+        words like "the last invoice".
+    open_invoice:
+      type: string
+      enum: [latest, oldest]
+      description: >-
+        Instead of invoice_ref, when the rep means the client's newest or oldest unpaid invoice —
+        "آخر فاتورة غير مدفوعة" is latest.
     note:
       type: string
       minLength: 1
@@ -53,7 +64,9 @@ errors:
   - code: not_available
     description: Payments are off for the rep (module or permission).
   - code: invoice_not_found
-    description: No open invoice of the client matched invoice_ref.
+    description: >-
+      The client has no open invoice, and payments not tied to an invoice are off. (When
+      invoice_ref matches none, the card lists the client's open invoices to pick from.)
   - code: partial_payment_not_allowed
     description: The amount is less than the invoice's balance, and partial payments are off.
   - code: sales_screen_open
@@ -76,6 +89,15 @@ examples:
       action: record_payment
       params: { amount: 75, invoice_ref: INV-2041 }
       summary: تسجيل دفعة 75 على الفاتورة INV-2041
+  - says: سجّل دفعة ١٠ كاش على آخر فاتورة غير مدفوعة
+    request:
+      action: record_payment
+      params: { amount: 10, method: cash, open_invoice: latest }
+      summary: تسجيل دفعة ١٠ كاش على آخر فاتورة غير مدفوعة
 
 maintainer_notes:
+  - >-
+    0.7.0: the card always leads to a confirm button — it lists the client's open
+    invoices, newest first, whenever the payment needs an invoice and none is known. Apps on an
+    older contract ignore `open_invoice`.
   - The app implements this from contract 0.3.0; until then the backend must not offer it.

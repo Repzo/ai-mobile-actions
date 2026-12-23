@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.7.0 — 2026-12-23
+
+From a full test of the assistant in the app. No new actions; every change is optional,
+so an app on an older contract keeps working and ignores what it doesn't know.
+
+- `build_order`: new optional `payment_type` (`cash`, `credit`) for an invoice, sent when the rep
+  says how it is paid ("فاتورة آجلة"). The invoice opens with that type, the result carries the
+  `payment_type` it opened with, and `payment_type_not_allowed` says the rep may not make one.
+- `build_order`, `build_transfer`: a product with several variants and none named is picked by the
+  rep on the card. New line code `variant_ambiguous` when none was picked; a line that failed over
+  its variant lists the product's `variants`, so the assistant can ask which one.
+- `record_payment`: new optional `open_invoice` (`latest`, `oldest`) for "the last unpaid invoice".
+  When the payment needs an invoice and none is known, or `invoice_ref` matches none, the card
+  lists the client's open invoices to pick from. `invoice_ref` is only a number or serial.
+- `fill_form`, `fill_retail_execution`: when several of a list's options match an answer, the rep
+  picks on the card. New `not_placed` code `value_ambiguous` when none was picked.
+- Guidance:
+  - a card shows only with a reply in which the assistant ran the action — never point the rep to
+    a card in another reply, and run the action again when they ask again;
+  - never choose between matching variants or list options either;
+  - times in a result are told in the rep's own time zone.
+
 ## 0.6.0 — 2026-11-08
 
 - `fill_retail_execution` (`since: 0.6.0`): fill one item (usually a product) of a retail

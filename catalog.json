@@ -1,13 +1,14 @@
 {
   "name": "repzo-ai-mobile-actions",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "guidance": [
     "The phone runs these actions itself, with the app's own checks (GPS geofence, route and visit rules, client verification, offline data). For anything an action covers, use the action — not the Repzo API directly — and never tell the rep to go somewhere in the app themselves. When the rep asks you to use the API instead, don't: reply in one short sentence, with no reasons, and offer the action.",
-    "One action per reply. The app shows the request's summary on an action card and runs the action only when the rep confirms it there — except get_jobs and get_cart, which only read the phone and answer at once.",
+    "One action per reply. The app shows the request's summary on an action card and runs the action only when the rep confirms it there — except get_jobs and get_cart, which only read the phone and answer at once. A card shows only with a reply in which you ran the action: never tell the rep to confirm on a card in any other reply, even when you ran the same action before. When the rep asks for it again, run it again.",
     "Pick the action by what the rep wants, from the actions you have — for example: an order, invoice or return with products → build_order; the cart being prepared → get_cart to read it, open_cart to show it, edit_cart or clear_cart to change or empty it; filling a form with the rep's answers → fill_form; filling a retail execution template for one of its items (a product) → fill_retail_execution; opening one of the app's own activities for a client (a form, a note, a photo, collection…) → open_activity; information to record or report (prices, quantities, feedback) → request_input; starting a visit → start_visit; the open visit's jobs (its checklist — not tasks or work orders) → get_jobs to read them, open_jobs to show them; any other screen → open_screen.",
-    "Never choose between matching clients or products yourself: when several match, the card lists them and the rep picks one.",
+    "Never choose between matching clients, products, variants or list options yourself: when several match, the card lists them and the rep picks one.",
     "Don't say an action worked before its result arrives. open_screen and open_activity never report back, not even a failure — say what the rep will see, not that it is done. A result can come much later, or never: the rep may leave the card.",
     "When a result comes back failed, explain it briefly in the rep's language (error is an English sentence for you) and suggest a fix; never retry the same action on your own. Cancelled means the rep declined: don't run it again unless they ask.",
+    "Times in a result are exact moments, some in UTC (\"…Z\"): tell the rep the time in their own time zone, never the UTC one.",
     "The rep's language is the language of the rep's own latest message, typed or spoken: write replies and action summaries in it. \"[action-result]\" messages come from the app, not the rep, and never change it — answer a result in the language of the rep's message that asked for the action.",
     "Replies are read on a phone: keep them short."
   ],
@@ -103,7 +104,7 @@
       "name": "build_order",
       "title": "Prepare an order with products",
       "summary": "Prepare a sales order, return sales order, invoice or return invoice with the products the rep names — the phone fills the app's cart and opens it for the rep to review and submit.",
-      "description": "Prepares an order, invoice or return WITH products: the phone adds the lines through the\napp's own cart and opens it for the rep to review and submit (it never submits anything\nitself). Use it whenever the rep asks for an order, invoice or return with products — not\nopen_activity — and never ask the rep to add the items by hand.\n- Products: each as the rep said it, plus product_variants (other-script spellings and\n  transliterations). When a product matches several items, the rep picks one on the card.\n- qty: a positive number in the unit the rep said. unit only when the rep names one, in\n  English (\"carton\", \"box\", \"piece\"). variant only for a named size or flavour (\"330ml\",\n  \"Diet\").\n- Client: during an open visit, leave it out — the visit's client is used, and naming another\n  client fails (visit_open_for_other_client). Otherwise send client_name (with variants),\n  client_id or nearest; the client is matched as for start_visit. With no visit and no client\n  it fails with client_required. When the document needs a visit, the card can offer \"Start\n  visit & build\", so any start_visit failure can come back too.\nThe action succeeds when at least one line was added: the result lists the lines added and the\nlines that failed, each with a code — summarize both briefly. It fails as a whole when nothing\ncould be added (no_items_added) or the app can't take the order now.",
+      "description": "Prepares an order, invoice or return WITH products: the phone adds the lines through the\napp's own cart and opens it for the rep to review and submit (it never submits anything\nitself). Use it whenever the rep asks for an order, invoice or return with products — not\nopen_activity — and never ask the rep to add the items by hand.\n- Products: each as the rep said it, plus product_variants (other-script spellings and\n  transliterations). When a product matches several items, the rep picks one on the card.\n- qty: a positive number in the unit the rep said. unit only when the rep names one, in\n  English (\"carton\", \"box\", \"piece\"). variant only for a named size or flavour (\"330ml\",\n  \"Diet\"): when the product has several variants and the rep named none, leave it out — the\n  rep picks one on the card.\n- payment_type: invoices only, when the rep says how the invoice is paid — \"credit\" for a\n  credit invoice (\"فاتورة آجلة\", \"ذمم\", \"on account\"), \"cash\" for a cash one (\"كاش\", \"نقدي\").\n  Otherwise leave it out: the client's own payment type applies.\n- Client: during an open visit, leave it out — the visit's client is used, and naming another\n  client fails (visit_open_for_other_client). Otherwise send client_name (with variants),\n  client_id or nearest; the client is matched as for start_visit. With no visit and no client\n  it fails with client_required. When the document needs a visit, the card can offer \"Start\n  visit & build\", so any start_visit failure can come back too.\nThe action succeeds when at least one line was added: the result lists the lines added and the\nlines that failed, each with a code — summarize both briefly, naming the variant added when\nthere is one. When you sent payment_type and the result carries none, the invoice opened with\nthe client's own payment type: tell the rep to check it before submitting. The action fails as\na whole when nothing could be added (no_items_added) or the app can't take the order now.",
       "since": "0.1.0",
       "reports_result": true,
       "params": {
@@ -192,6 +193,14 @@
               }
             }
           },
+          "payment_type": {
+            "type": "string",
+            "enum": [
+              "cash",
+              "credit"
+            ],
+            "description": "invoice only, when the rep says how it is paid: credit (\"آجل\", \"on account\") or cash. Without it, the client's own payment type applies."
+          },
           "comment": {
             "type": "string",
             "minLength": 1,
@@ -229,6 +238,14 @@
           },
           "client_name": {
             "type": "string"
+          },
+          "payment_type": {
+            "type": "string",
+            "enum": [
+              "cash",
+              "credit"
+            ],
+            "description": "Invoices — how the invoice opened is paid."
           },
           "added": {
             "type": "array",
@@ -280,7 +297,14 @@
                 },
                 "code": {
                   "type": "string",
-                  "description": "Why: product_not_found, product_ambiguous (several matched and none was picked), product_frozen, variant_not_found, unit_not_found, unit_not_allowed, fractional_qty_not_allowed, out_of_stock, zero_price_not_allowed, return_reason_required, or error."
+                  "description": "Why: product_not_found, product_ambiguous (several matched and none was picked), product_frozen, variant_not_found, variant_ambiguous (the product has several variants and none was picked), unit_not_found, unit_not_allowed, fractional_qty_not_allowed, out_of_stock, zero_price_not_allowed, return_reason_required, or error."
+                },
+                "variants": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "variant_ambiguous, variant_not_found: the variants the product has. Ask the rep which one."
                 }
               }
             }
@@ -337,6 +361,19 @@
         {
           "code": "return_reason_required",
           "description": "The return needs a return reason."
+        },
+        {
+          "code": "payment_type_not_allowed",
+          "description": "The rep may not make a data.payment_type invoice for this client.",
+          "data": {
+            "payment_type": {
+              "type": "string",
+              "enum": [
+                "cash",
+                "credit"
+              ]
+            }
+          }
         },
         {
           "code": "sales_screen_open",
@@ -574,6 +611,46 @@
               "client_name": "Al Noor Market"
             }
           }
+        },
+        {
+          "says": "اعمل فاتورة آجلة فيها ٢ شاي كرك",
+          "request": {
+            "action": "build_order",
+            "params": {
+              "kind": "invoice",
+              "payment_type": "credit",
+              "items": [
+                {
+                  "product": "شاي كرك",
+                  "product_variants": [
+                    "Karak Tea"
+                  ],
+                  "qty": 2
+                }
+              ]
+            },
+            "summary": "تجهيز فاتورة آجلة فيها ٢ شاي كرك"
+          },
+          "result": {
+            "ref": "65f1a2b3c4d5e6f708192a41:0",
+            "action": "build_order",
+            "status": "success",
+            "data": {
+              "kind": "invoice",
+              "client_id": "65f1a2b3c4d5e6f708192a01",
+              "client_name": "Al Noor Market",
+              "payment_type": "credit",
+              "added": [
+                {
+                  "product": "Karak Tea",
+                  "qty": 2,
+                  "unit": "Piece",
+                  "variant": "Cardamom"
+                }
+              ],
+              "failed": []
+            }
+          }
         }
       ]
     },
@@ -721,7 +798,14 @@
                 },
                 "code": {
                   "type": "string",
-                  "description": "Why: product_not_found, product_ambiguous (several matched and none was picked), variant_not_found, unit_not_found, unit_not_allowed, fractional_qty_not_allowed, out_of_stock (unload: not enough in the van), over_load_limit, or error."
+                  "description": "Why: product_not_found, product_ambiguous (several matched and none was picked), variant_not_found, variant_ambiguous (the product has several variants and none was picked), unit_not_found, unit_not_allowed, fractional_qty_not_allowed, out_of_stock (unload: not enough in the van), over_load_limit, or error."
+                },
+                "variants": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "variant_ambiguous, variant_not_found: the variants the product has. Ask the rep which one."
                 }
               }
             }
@@ -1773,7 +1857,7 @@
       "name": "fill_form",
       "title": "Fill a form",
       "summary": "Fill one of the app's forms with the answers the rep gives and open it filled, for the rep to review and submit.",
-      "description": "Fills a form for a client with what the rep told you and opens it, filled, for the rep to\nreview and submit — the phone never submits it. Use it whenever the rep tells you what to put\nin a form (\"fill the availability survey: Sunquick available, stock is fine\"), rather than\nopen_activity's prefill; to open a form with no answers, use open_activity.\n- form_name as the rep named it, plus form_name_variants (forms are often named in English when\n  the rep speaks Arabic, or the reverse). When several forms match, the rep picks on the card.\n- Client: during an open visit, leave it out — the visit's client is used, and naming another\n  client fails. Otherwise send client_name (with client_name_variants), client_id or nearest;\n  the client is matched as for start_visit.\n- answers: one per question. question: the question as the form words it when you know it,\n  else the rep's 1–4 key words, with question_variants in the other language. value answers\n  what the question asks — \"stock is fine\" for a \"Low quantity?\" question is false. Numbers as\n  numbers, yes/no as true/false, dates as YYYY-MM-DD, a list pick as the option's text (several\n  as an array), free text as text. Photos, signatures and scans stay with the rep.\nThe card shows the answers and the rep confirms. Once the form is open, the result lists the\nanswers placed and those not placed, with the form's questions when one wasn't — tell the rep\nin a few words what is still theirs to fill.",
+      "description": "Fills a form for a client with what the rep told you and opens it, filled, for the rep to\nreview and submit — the phone never submits it. Use it whenever the rep tells you what to put\nin a form (\"fill the availability survey: Sunquick available, stock is fine\"), rather than\nopen_activity's prefill; to open a form with no answers, use open_activity.\n- form_name as the rep named it, plus form_name_variants (forms are often named in English when\n  the rep speaks Arabic, or the reverse). When several forms match, the rep picks on the card.\n- Client: during an open visit, leave it out — the visit's client is used, and naming another\n  client fails. Otherwise send client_name (with client_name_variants), client_id or nearest;\n  the client is matched as for start_visit.\n- answers: one per question. question: the question as the form words it when you know it,\n  else the rep's 1–4 key words, with question_variants in the other language. value answers\n  what the question asks — \"stock is fine\" for a \"Low quantity?\" question is false. Numbers as\n  numbers, yes/no as true/false, dates as YYYY-MM-DD, a list pick as the option's text (several\n  as an array), free text as text. When several of a list's options match (two products with one\n  name), the rep picks on the card. Photos, signatures and scans stay with the rep.\nThe card shows the answers and the rep confirms. Once the form is open, the result lists the\nanswers placed and those not placed, with the form's questions when one wasn't — tell the rep\nin a few words what is still theirs to fill.",
       "since": "0.5.0",
       "reports_result": true,
       "params": {
@@ -1945,7 +2029,7 @@
                 },
                 "code": {
                   "type": "string",
-                  "description": "Why: question_not_found (no question matched), question_ambiguous (several matched), value_not_allowed (not one of the question's options, or not the kind of value it takes), rep_only (a photo, signature or scan — the rep fills it), or error."
+                  "description": "Why: question_not_found (no question matched), question_ambiguous (several matched), value_not_allowed (not one of the question's options, or not the kind of value it takes), value_ambiguous (several of the question's options match, and none was picked), rep_only (a photo, signature or scan — the rep fills it), or error."
                 }
               }
             }
@@ -2213,7 +2297,7 @@
       "name": "fill_retail_execution",
       "title": "Fill a retail execution item",
       "summary": "Fill one item (usually a product) of a retail execution template with the answers the rep gives, and open it filled for the rep to review and save.",
-      "description": "Fills one item of a retail execution template for a client — the template's fields for one of\nits items, usually a product (\"arm test for Compressor ADD9: available, price 12, facing yes\")\n— and opens that item filled for the rep to review and save; the rep then submits the template\nas usual. The answers go into the item's draft: nothing is saved or submitted until the rep does\nit. To open a template with no answers, use open_activity.\n- template_name as the rep named it, plus template_name_variants. When several templates\n  match, the rep picks on the card.\n- source: the item to fill as the rep named it (a product, brand or category, as the template\n  lists them), plus source_variants (other-script spellings). When several items match, the\n  rep picks on the card. Templates hold many items: when the rep didn't name one, ask which.\n- Client: during an open visit, leave it out — the visit's client is used, and naming another\n  client fails. Otherwise send client_name (with client_name_variants), client_id or nearest.\n  Retail execution needs an open visit: the card offers \"Start visit & fill\", so any\n  start_visit failure can come back too.\n- answers: as for fill_form — question as the template words it when you know it, else the\n  rep's 1–4 key words, with question_variants in the other language; value answers what the\n  question asks. Yes/no as true/false, numbers as numbers, dates as YYYY-MM-DD, a list pick as\n  the option's text (several as an array), free text as text. Photos and barcode scans stay\n  with the rep.\nOnce the item is open, the result lists the answers placed and those not placed, with the\ntemplate's questions when one wasn't — tell the rep in a few words what is still theirs to\nfill.",
+      "description": "Fills one item of a retail execution template for a client — the template's fields for one of\nits items, usually a product (\"arm test for Compressor ADD9: available, price 12, facing yes\")\n— and opens that item filled for the rep to review and save; the rep then submits the template\nas usual. The answers go into the item's draft: nothing is saved or submitted until the rep does\nit. To open a template with no answers, use open_activity.\n- template_name as the rep named it, plus template_name_variants. When several templates\n  match, the rep picks on the card.\n- source: the item to fill as the rep named it (a product, brand or category, as the template\n  lists them), plus source_variants (other-script spellings). When several items match, the\n  rep picks on the card. Templates hold many items: when the rep didn't name one, ask which.\n- Client: during an open visit, leave it out — the visit's client is used, and naming another\n  client fails. Otherwise send client_name (with client_name_variants), client_id or nearest.\n  Retail execution needs an open visit: the card offers \"Start visit & fill\", so any\n  start_visit failure can come back too.\n- answers: as for fill_form — question as the template words it when you know it, else the\n  rep's 1–4 key words, with question_variants in the other language; value answers what the\n  question asks. Yes/no as true/false, numbers as numbers, dates as YYYY-MM-DD, a list pick as\n  the option's text (several as an array), free text as text. When several of a list's options\n  match, the rep picks on the card. Photos and barcode scans stay with the rep.\nOnce the item is open, the result lists the answers placed and those not placed, with the\ntemplate's questions when one wasn't — tell the rep in a few words what is still theirs to\nfill.",
       "since": "0.6.0",
       "reports_result": true,
       "params": {
@@ -2405,7 +2489,7 @@
                 },
                 "code": {
                   "type": "string",
-                  "description": "Why: question_not_found (no question matched), question_ambiguous (several matched), value_not_allowed (not one of the question's options, or not the kind of value it takes), rep_only (a photo, a barcode scan or a read-only field — the rep handles it), or error."
+                  "description": "Why: question_not_found (no question matched), question_ambiguous (several matched), value_not_allowed (not one of the question's options, or not the kind of value it takes), value_ambiguous (several of the question's options match, and none was picked), rep_only (a photo, a barcode scan or a read-only field — the rep handles it), or error."
                 }
               }
             }
@@ -3477,7 +3561,7 @@
       "name": "record_payment",
       "title": "Record a payment",
       "summary": "Open a client's payment screen filled in with the amount, method and invoice, for the rep to submit.",
-      "description": "Prepares a payment from a client — the rep reviews and submits it in the app's own payment\nscreen; the phone never submits a payment itself. Send the amount the rep said, the method\n(cash or cheque) and, when the rep names the invoice being paid, invoice_ref as they said it.\nCheque details (bank, branch, number, photo) stay with the rep.\nClient: during an open visit leave it out (the visit's client is used); otherwise send\nclient_name (with client_name_variants) or client_id. The phone applies the company's rules —\npayments outside a visit, payments not tied to an invoice, partial payments.\nThe phone reports nothing back; tell the rep the screen opens filled in for them to check and\nsubmit.",
+      "description": "Prepares a payment from a client — the rep reviews and submits it in the app's own payment\nscreen; the phone never submits a payment itself. Send the amount the rep said, the method\n(cash or cheque) and, when the rep gives the number of the invoice being paid, invoice_ref.\nFor \"the last unpaid invoice\" or \"the oldest one\" send open_invoice instead: the phone finds\nit. When the rep names no invoice, send neither and don't ask: if the company ties payments to\ninvoices, the card lists the client's open invoices and the rep picks one.\nCheque details (bank, branch, number, photo) stay with the rep.\nClient: during an open visit leave it out (the visit's client is used); otherwise send\nclient_name (with client_name_variants) or client_id. The phone applies the company's rules —\npayments outside a visit, payments not tied to an invoice, partial payments.\nThe phone reports nothing back; tell the rep the screen opens filled in for them to check and\nsubmit.",
       "since": "0.3.0",
       "reports_result": false,
       "params": {
@@ -3522,7 +3606,15 @@
           "invoice_ref": {
             "type": "string",
             "minLength": 1,
-            "description": "The invoice being paid, as the rep named it (its number or serial)."
+            "description": "The number or serial of the invoice being paid, as the rep said it — only a number, never words like \"the last invoice\"."
+          },
+          "open_invoice": {
+            "type": "string",
+            "enum": [
+              "latest",
+              "oldest"
+            ],
+            "description": "Instead of invoice_ref, when the rep means the client's newest or oldest unpaid invoice — \"آخر فاتورة غير مدفوعة\" is latest."
           },
           "note": {
             "type": "string",
@@ -3554,7 +3646,7 @@
         },
         {
           "code": "invoice_not_found",
-          "description": "No open invoice of the client matched invoice_ref."
+          "description": "The client has no open invoice, and payments not tied to an invoice are off. (When invoice_ref matches none, the card lists the client's open invoices to pick from.)"
         },
         {
           "code": "partial_payment_not_allowed",
@@ -3594,6 +3686,18 @@
               "invoice_ref": "INV-2041"
             },
             "summary": "تسجيل دفعة 75 على الفاتورة INV-2041"
+          }
+        },
+        {
+          "says": "سجّل دفعة ١٠ كاش على آخر فاتورة غير مدفوعة",
+          "request": {
+            "action": "record_payment",
+            "params": {
+              "amount": 10,
+              "method": "cash",
+              "open_invoice": "latest"
+            },
+            "summary": "تسجيل دفعة ١٠ كاش على آخر فاتورة غير مدفوعة"
           }
         }
       ]

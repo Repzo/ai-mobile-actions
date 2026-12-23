@@ -20,7 +20,8 @@ description: |-
     else the rep's 1–4 key words, with question_variants in the other language. value answers
     what the question asks — "stock is fine" for a "Low quantity?" question is false. Numbers as
     numbers, yes/no as true/false, dates as YYYY-MM-DD, a list pick as the option's text (several
-    as an array), free text as text. Photos, signatures and scans stay with the rep.
+    as an array), free text as text. When several of a list's options match (two products with one
+    name), the rep picks on the card. Photos, signatures and scans stay with the rep.
   The card shows the answers and the rep confirms. Once the form is open, the result lists the
   answers placed and those not placed, with the form's questions when one wasn't — tell the rep
   in a few words what is still theirs to fill.
@@ -111,7 +112,8 @@ result:
             description: >-
               Why: question_not_found (no question matched), question_ambiguous (several
               matched), value_not_allowed (not one of the question's options, or not the kind of
-              value it takes), rep_only (a photo, signature or scan — the rep fills it), or error.
+              value it takes), value_ambiguous (several of the question's options match, and none
+              was picked), rep_only (a photo, signature or scan — the rep fills it), or error.
     questions:
       type: array
       maxItems: 100
@@ -229,6 +231,9 @@ examples:
 
 maintainer_notes:
   - The app implements this from contract 0.5.0; until then the backend must not offer it.
+  - >-
+    0.7.0: the card looks list answers up before the rep confirms, so "Fills 3 of 3"
+    counts only answers that go in, and options that share a name are picked on the card.
   - >-
     Asked for in testing on 2026-11-04. open_activity's prefill guessed the questions of a form
     with Available (yes/no), Low Qty (yes/no) and Product (a list): it sent "quantity: enough" and

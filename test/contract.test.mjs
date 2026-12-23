@@ -216,6 +216,55 @@ test("fill_retail_execution arrives with 0.6.0 and needs a template and answers"
   assert.equal(params({ template_name: "Shelf check", answers: [] }), false, "at least one answer");
 });
 
+test("build_order: an invoice may say how it is paid, and the result says how it opened", () => {
+  const action = getAction("build_order");
+  const params = ajv.compile(action.params);
+  const invoice = { kind: "invoice", items: [{ product: "tea", qty: 2 }] };
+  assert.equal(params(invoice), true, "the payment type is optional");
+  assert.equal(params({ ...invoice, payment_type: "credit" }), true);
+  assert.equal(params({ ...invoice, payment_type: "cash" }), true);
+  assert.equal(params({ ...invoice, payment_type: "cheque" }), false, "cash or credit only");
+
+  const data = ajv.compile(action.result);
+  const base = { kind: "invoice", client_id: "1", client_name: "A", added: [], failed: [] };
+  assert.equal(data({ ...base, payment_type: "credit" }), true);
+  assert.equal(data(base), true, "older apps send none");
+  assert.equal(data({ ...base, payment_type: "later" }), false);
+
+  const refused = action.errors.find((error) => error.code === "payment_type_not_allowed");
+  assert.deepEqual(refused.data.payment_type.enum, ["cash", "credit"]);
+});
+
+test("a choice the rep didn't make has its own code: variants and list options", () => {
+  const lineCodes = (name) =>
+    getAction(name).result.properties.failed.items.properties.code.description;
+  for (const name of ["build_order", "build_transfer"]) {
+    assert.match(lineCodes(name), /variant_ambiguous/, name);
+    const line = ajv.compile(getAction(name).result.properties.failed.items);
+    const failed = { product: "Karak Tea", qty: 2, code: "variant_ambiguous" };
+    assert.equal(line(failed), true, "older apps list none");
+    assert.equal(line({ ...failed, variants: ["Cardamom", "Saffron"] }), true, name);
+  }
+  for (const name of ["fill_form", "fill_retail_execution"]) {
+    const { code } = getAction(name).result.properties.not_placed.items.properties;
+    assert.match(code.description, /value_ambiguous/, name);
+  }
+});
+
+test("record_payment: an invoice by its number, or the client's latest / oldest unpaid one", () => {
+  const params = ajv.compile(getAction("record_payment").params);
+  assert.equal(params({ amount: 10 }), true, "the rep picks the invoice on the card");
+  assert.equal(params({ amount: 10, invoice_ref: "INV-2041" }), true);
+  assert.equal(params({ amount: 10, open_invoice: "latest" }), true);
+  assert.equal(params({ amount: 10, open_invoice: "oldest" }), true);
+  assert.equal(params({ amount: 10, open_invoice: "the last one" }), false);
+});
+
+test("the guidance ties a card to the reply that runs the action", () => {
+  const rule = catalog.guidance.find((line) => /One action per reply/.test(line));
+  assert.match(rule, /A card shows only with a reply in which you ran the action/);
+});
+
 test("the short list carries one line per action, filtered by the app's contract version", () => {
   const all = listActions();
   assert.equal(all.length, catalog.actions.length);
