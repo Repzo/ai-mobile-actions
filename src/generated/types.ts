@@ -81,6 +81,10 @@ export interface BuildOrderParams {
     variant?: string;
   }[];
   /**
+   * invoice only, when the rep says how it is paid: credit ("آجل", "on account") or cash. Without it, the client's own payment type applies.
+   */
+  payment_type?: "cash" | "credit";
+  /**
    * A comment for the document, when the rep gives one.
    */
   comment?: string;
@@ -97,6 +101,10 @@ export interface BuildOrderResult {
    */
   client_id: string;
   client_name: string;
+  /**
+   * Invoices — how the invoice opened is paid.
+   */
+  payment_type?: "cash" | "credit";
   /**
    * The lines added to the cart, as the app's products.
    */
@@ -124,9 +132,13 @@ export interface BuildOrderResult {
     product: string;
     qty: number;
     /**
-     * Why: product_not_found, product_ambiguous (several matched and none was picked), product_frozen, variant_not_found, unit_not_found, unit_not_allowed, fractional_qty_not_allowed, out_of_stock, zero_price_not_allowed, return_reason_required, or error.
+     * Why: product_not_found, product_ambiguous (several matched and none was picked), product_frozen, variant_not_found, variant_ambiguous (the product has several variants and none was picked), unit_not_found, unit_not_allowed, fractional_qty_not_allowed, out_of_stock, zero_price_not_allowed, return_reason_required, or error.
      */
     code: string;
+    /**
+     * variant_ambiguous, variant_not_found: the variants the product has. Ask the rep which one.
+     */
+    variants?: string[];
     [k: string]: unknown;
   }[];
   [k: string]: unknown;
@@ -200,9 +212,13 @@ export interface BuildTransferResult {
     product: string;
     qty: number;
     /**
-     * Why: product_not_found, product_ambiguous (several matched and none was picked), variant_not_found, unit_not_found, unit_not_allowed, fractional_qty_not_allowed, out_of_stock (unload: not enough in the van), over_load_limit, or error.
+     * Why: product_not_found, product_ambiguous (several matched and none was picked), variant_not_found, variant_ambiguous (the product has several variants and none was picked), unit_not_found, unit_not_allowed, fractional_qty_not_allowed, out_of_stock (unload: not enough in the van), over_load_limit, or error.
      */
     code: string;
+    /**
+     * variant_ambiguous, variant_not_found: the variants the product has. Ask the rep which one.
+     */
+    variants?: string[];
     [k: string]: unknown;
   }[];
   [k: string]: unknown;
@@ -496,7 +512,7 @@ export interface FillFormResult {
      */
     question: string;
     /**
-     * Why: question_not_found (no question matched), question_ambiguous (several matched), value_not_allowed (not one of the question's options, or not the kind of value it takes), rep_only (a photo, signature or scan — the rep fills it), or error.
+     * Why: question_not_found (no question matched), question_ambiguous (several matched), value_not_allowed (not one of the question's options, or not the kind of value it takes), value_ambiguous (several of the question's options match, and none was picked), rep_only (a photo, signature or scan — the rep fills it), or error.
      */
     code: string;
     [k: string]: unknown;
@@ -625,7 +641,7 @@ export interface FillRetailExecutionResult {
      */
     question: string;
     /**
-     * Why: question_not_found (no question matched), question_ambiguous (several matched), value_not_allowed (not one of the question's options, or not the kind of value it takes), rep_only (a photo, a barcode scan or a read-only field — the rep handles it), or error.
+     * Why: question_not_found (no question matched), question_ambiguous (several matched), value_not_allowed (not one of the question's options, or not the kind of value it takes), value_ambiguous (several of the question's options match, and none was picked), rep_only (a photo, a barcode scan or a read-only field — the rep handles it), or error.
      */
     code: string;
     [k: string]: unknown;
@@ -885,9 +901,13 @@ export interface RecordPaymentParams {
    */
   method?: "cash" | "cheque";
   /**
-   * The invoice being paid, as the rep named it (its number or serial).
+   * The number or serial of the invoice being paid, as the rep said it — only a number, never words like "the last invoice".
    */
   invoice_ref?: string;
+  /**
+   * Instead of invoice_ref, when the rep means the client's newest or oldest unpaid invoice — "آخر فاتورة غير مدفوعة" is latest.
+   */
+  open_invoice?: "latest" | "oldest";
   /**
    * A note for the payment, when the rep gives one.
    */

@@ -84,8 +84,15 @@ result:
             type: string
             description: >-
               Why: product_not_found, product_ambiguous (several matched and none was picked),
-              variant_not_found, unit_not_found, unit_not_allowed, fractional_qty_not_allowed,
+              variant_not_found, variant_ambiguous (the product has several variants and none was
+              picked), unit_not_found, unit_not_allowed, fractional_qty_not_allowed,
               out_of_stock (unload: not enough in the van), over_load_limit, or error.
+          variants:
+            type: array
+            items: { type: string }
+            description: >-
+              variant_ambiguous, variant_not_found: the variants the product has. Ask the rep
+              which one.
 
 errors:
   - code: not_available

@@ -15,15 +15,21 @@ description: |-
     transliterations). When a product matches several items, the rep picks one on the card.
   - qty: a positive number in the unit the rep said. unit only when the rep names one, in
     English ("carton", "box", "piece"). variant only for a named size or flavour ("330ml",
-    "Diet").
+    "Diet"): when the product has several variants and the rep named none, leave it out — the
+    rep picks one on the card.
+  - payment_type: invoices only, when the rep says how the invoice is paid — "credit" for a
+    credit invoice ("فاتورة آجلة", "ذمم", "on account"), "cash" for a cash one ("كاش", "نقدي").
+    Otherwise leave it out: the client's own payment type applies.
   - Client: during an open visit, leave it out — the visit's client is used, and naming another
     client fails (visit_open_for_other_client). Otherwise send client_name (with variants),
     client_id or nearest; the client is matched as for start_visit. With no visit and no client
     it fails with client_required. When the document needs a visit, the card can offer "Start
     visit & build", so any start_visit failure can come back too.
   The action succeeds when at least one line was added: the result lists the lines added and the
-  lines that failed, each with a code — summarize both briefly. It fails as a whole when nothing
-  could be added (no_items_added) or the app can't take the order now.
+  lines that failed, each with a code — summarize both briefly, naming the variant added when
+  there is one. When you sent payment_type and the result carries none, the invoice opened with
+  the client's own payment type: tell the rep to check it before submitting. The action fails as
+  a whole when nothing could be added (no_items_added) or the app can't take the order now.
 
 params:
   type: object
@@ -61,6 +67,12 @@ params:
             type: string
             minLength: 1
             description: Only for a named size or flavour — "330ml", "Diet".
+    payment_type:
+      type: string
+      enum: [cash, credit]
+      description: >-
+        invoice only, when the rep says how it is paid: credit ("آجل", "on account") or cash.
+        Without it, the client's own payment type applies.
     comment:
       type: string
       minLength: 1
@@ -82,6 +94,10 @@ result:
       enum: [sales_order, return_sales_order, invoice, return_invoice]
     client_id: { type: string, description: The client the document is for. }
     client_name: { type: string }
+    payment_type:
+      type: string
+      enum: [cash, credit]
+      description: Invoices — how the invoice opened is paid.
     added:
       type: array
       description: The lines added to the cart, as the app's products.
@@ -111,9 +127,16 @@ result:
             type: string
             description: >-
               Why: product_not_found, product_ambiguous (several matched and none was picked),
-              product_frozen, variant_not_found, unit_not_found, unit_not_allowed,
+              product_frozen, variant_not_found, variant_ambiguous (the product has several
+              variants and none was picked), unit_not_found, unit_not_allowed,
               fractional_qty_not_allowed, out_of_stock, zero_price_not_allowed,
               return_reason_required, or error.
+          variants:
+            type: array
+            items: { type: string }
+            description: >-
+              variant_ambiguous, variant_not_found: the variants the product has. Ask the rep
+              which one.
 
 errors:
   - code: visit_open_for_other_client
@@ -143,6 +166,10 @@ errors:
       client_name: { type: string }
   - code: return_reason_required
     description: The return needs a return reason.
+  - code: payment_type_not_allowed
+    description: The rep may not make a data.payment_type invoice for this client.
+    data:
+      payment_type: { type: string, enum: [cash, credit] }
   - code: sales_screen_open
     description: A sales screen is already open in the app.
   - code: order_in_progress
@@ -253,8 +280,37 @@ examples:
       data:
         code: visit_open_for_other_client
         client_name: Al Noor Market
+  - says: اعمل فاتورة آجلة فيها ٢ شاي كرك
+    request:
+      action: build_order
+      params:
+        kind: invoice
+        payment_type: credit
+        items:
+          - product: شاي كرك
+            product_variants: [Karak Tea]
+            qty: 2
+      summary: تجهيز فاتورة آجلة فيها ٢ شاي كرك
+    result:
+      ref: "65f1a2b3c4d5e6f708192a41:0"
+      action: build_order
+      status: success
+      data:
+        kind: invoice
+        client_id: 65f1a2b3c4d5e6f708192a01
+        client_name: Al Noor Market
+        payment_type: credit
+        added:
+          - { product: Karak Tea, qty: 2, unit: Piece, variant: Cardamom }
+        failed: []
 
 maintainer_notes:
+  - >-
+    0.7.0: `payment_type` opens the invoice the way the app's own cash / credit
+    invoice tiles do, under the same permissions, and the card shows it before the rep confirms.
+    A product with several sellable variants and none named is picked on the card, like a product
+    that matches several items — never the default one in silence. Apps on an older contract
+    ignore `payment_type` and send none back.
   - >-
     Owner, 2026-11-04: everything that works for a sales order must work the same for an invoice
     and a return — "Start visit & build", building outside a visit when the rep may sell outside

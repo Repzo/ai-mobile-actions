@@ -24,8 +24,8 @@ description: |-
   - answers: as for fill_form — question as the template words it when you know it, else the
     rep's 1–4 key words, with question_variants in the other language; value answers what the
     question asks. Yes/no as true/false, numbers as numbers, dates as YYYY-MM-DD, a list pick as
-    the option's text (several as an array), free text as text. Photos and barcode scans stay
-    with the rep.
+    the option's text (several as an array), free text as text. When several of a list's options
+    match, the rep picks on the card. Photos and barcode scans stay with the rep.
   Once the item is open, the result lists the answers placed and those not placed, with the
   template's questions when one wasn't — tell the rep in a few words what is still theirs to
   fill.
@@ -124,7 +124,8 @@ result:
             description: >-
               Why: question_not_found (no question matched), question_ambiguous (several
               matched), value_not_allowed (not one of the question's options, or not the kind of
-              value it takes), rep_only (a photo, a barcode scan or a read-only field — the rep
+              value it takes), value_ambiguous (several of the question's options match, and none
+              was picked), rep_only (a photo, a barcode scan or a read-only field — the rep
               handles it), or error.
     questions:
       type: array
